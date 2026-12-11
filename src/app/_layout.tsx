@@ -65,7 +65,8 @@ export default function RootLayout() {
               animation: 'slide_from_bottom',
             }}
           />
-          <Stack.Screen name="services" options={{ title: 'Government services' }} />
+          <Stack.Screen name="services" options={{ title: 'Complaints & help' }} />
+          <Stack.Screen name="report-violence" options={{ title: 'Report violence' }} />
           <Stack.Screen name="gov-form" options={{ title: 'Official form' }} />
           <Stack.Screen name="report-form" options={{ title: 'Missing person report' }} />
           <Stack.Screen name="report-detail" options={{ title: 'Missing person report' }} />

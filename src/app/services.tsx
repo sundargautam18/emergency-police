@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { View } from 'react-native';
 
-import { Badge, Card, Icon, ListRow, Row, Screen, SectionHeader, T, tap } from '@/components/ui';
-import { GOV_CATEGORIES, isEmbeddable, type GovForm } from '@/constants/gov-forms';
+import { Badge, Card, Field, Icon, IconButton, ListRow, Row, Screen, SectionHeader, T, tap } from '@/components/ui';
+import { GOV_CATEGORIES, type GovForm } from '@/constants/gov-forms';
 import { type Tone } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { call } from '@/lib/geo';
+import { openGovForm } from '@/lib/open-form';
+import type { Reporter } from '@/lib/report';
+import { KEYS, useStored } from '@/lib/storage';
 
 const TYPE_BADGE: Record<GovForm['type'], { label: string; tone: Tone }> = {
   online: { label: 'Fill in app', tone: 'green' },
@@ -14,27 +17,44 @@ const TYPE_BADGE: Record<GovForm['type'], { label: string; tone: Tone }> = {
   info: { label: 'Guide', tone: 'purple' },
 };
 
-function openForm(form: GovForm) {
-  tap();
-  if (isEmbeddable(form)) {
-    router.push({ pathname: '/gov-form', params: { url: form.url, title: form.title } });
-  } else {
-    WebBrowser.openBrowserAsync(form.url);
-  }
-}
+
+const NO_DETAILS: Reporter = { reporterName: '', reporterRelation: '', reporterPhone: '' };
 
 export default function ServicesScreen() {
   const theme = useTheme();
+  // Same profile the missing-person report remembers, so it is typed once for every form.
+  const [me, setMe] = useStored<Reporter | null>(KEYS.reporter, null);
+  const update = (patch: Partial<Reporter>) => setMe((prev) => ({ ...(prev ?? NO_DETAILS), ...patch }));
+
   return (
-    <Screen title="Government services" subtitle="सरकारी सेवा तथा फारम" tabs={false}>
-      <Card tone="blue">
-        <Row gap={12} style={{ alignItems: 'flex-start' }}>
-          <Icon name="shield-check" size={22} color={theme.primary} />
-          <T v="caption" style={{ flex: 1 }}>
-            Each service opens the <T v="caption" color={theme.primary}>official government website</T>. Your details go
-            straight to the government — this app never stores or sends them for you.
+    <Screen subtitle="उजुरी तथा सहायता" tabs={false}>
+      <Card tone="purple" onPress={() => router.push('/report-violence')}>
+        <ListRow
+          icon="hand-heart"
+          tone="purple"
+          title="Report violence — step by step"
+          subtitle="Choose what happened and get the right help"
+          trailing={<Icon name="chevron-right" size={22} color={theme.textMuted} />}
+        />
+      </Card>
+      <Card style={{ gap: 12 }}>
+        <Row gap={10}>
+          <Icon name="account-edit" size={22} color={theme.primary} />
+          <T v="h3" style={{ flex: 1 }}>
+            Your details
           </T>
         </Row>
+        <T v="caption" muted>
+          Filled into each official form for you. Saved only on this phone. You still check the form and press send.
+        </T>
+        <Field label="Your name" icon="account" value={me?.reporterName ?? ''} onChangeText={(v) => update({ reporterName: v })} />
+        <Field
+          label="Your phone"
+          icon="phone"
+          keyboardType="phone-pad"
+          value={me?.reporterPhone ?? ''}
+          onChangeText={(v) => update({ reporterPhone: v })}
+        />
       </Card>
 
       {GOV_CATEGORIES.map((cat) => (
@@ -49,11 +69,18 @@ export default function ServicesScreen() {
                   tone={form.tone}
                   title={form.title}
                   subtitle={`${form.titleNe} · ${form.owner}`}
-                  onPress={() => openForm(form)}
+                  onPress={() => {
+                    tap();
+                    openGovForm(form, me);
+                  }}
                   trailing={
                     <Row gap={6}>
                       <Badge label={TYPE_BADGE[form.type].label} tone={TYPE_BADGE[form.type].tone} />
-                      <Icon name={isEmbeddable(form) ? 'chevron-right' : 'open-in-new'} size={20} color={theme.textMuted} />
+                      {form.phone ? (
+                        <IconButton icon="phone" tone="green" size={36} label={`Call ${form.phone}`} onPress={() => call(form.phone!)} />
+                      ) : (
+                        <Icon name="chevron-right" size={20} color={theme.textMuted} />
+                      )}
                     </Row>
                   }
                 />

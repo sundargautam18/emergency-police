@@ -23,7 +23,7 @@ import { HOTLINES, POLICE_EMERGENCY } from '@/constants/emergency';
 import { Radius, type Tone } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { MAX_CONTACTS, useTrustedContacts } from '@/lib/contacts';
-import { areaName, call, getPosition, mapsLink, quietPosition } from '@/lib/geo';
+import { areaName, call, ensureCallPermission, getPosition, mapsLink, quietPosition } from '@/lib/geo';
 
 import { ensureDirectSmsPermission, isDirectSmsAvailable, sendDirectSms } from '../../../modules/direct-sms/src';
 
@@ -41,6 +41,8 @@ export default function HomeScreen() {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
+    // Asked once up front so an SOS tap later calls 100 immediately.
+    ensureCallPermission().catch(() => {});
     (async () => {
       const pos = await quietPosition();
       if (pos) setPlace(await areaName(pos));
@@ -158,12 +160,22 @@ export default function HomeScreen() {
         />
       </Card>
 
+      <Card onPress={() => router.push('/report-violence')}>
+        <ListRow
+          icon="hand-heart"
+          tone="purple"
+          title="Report violence"
+          subtitle="Home, sexual, child, online, trafficking"
+          trailing={<Icon name="chevron-right" size={22} color={theme.textMuted} />}
+        />
+      </Card>
+
       <Card onPress={() => router.push('/services')}>
         <ListRow
           icon="file-document-multiple-outline"
           tone="teal"
-          title="Government services & forms"
-          subtitle="File a police complaint, citizenship & ID — official"
+          title="Complaints & help"
+          subtitle="Police complaint, domestic violence, escalation"
           trailing={<Icon name="chevron-right" size={22} color={theme.textMuted} />}
         />
       </Card>

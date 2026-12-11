@@ -76,7 +76,7 @@ export default function ReportForm() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const scroll = useRef<KeyboardAwareScrollViewRef>(null);
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [report, setReport] = useReport(id);
   const [reporter, setReporter, reporterReady] = useStored<Reporter | null>(KEYS.reporter, null);
   const [step, setStep] = useState(0);
@@ -124,7 +124,9 @@ export default function ReportForm() {
         reporterPhone: r.reporterPhone,
       });
     }
-    router.back();
+    // Opened from the report itself: go back to it. New report: open it, so the next steps are the first thing seen.
+    if (from === 'detail') router.back();
+    else router.replace({ pathname: '/report-detail', params: { id } });
   }
 
   async function addPhoto(source: 'camera' | 'library') {
@@ -441,7 +443,7 @@ export default function ReportForm() {
                       <T v="caption">
                         {missing.length
                           ? `Add if you can: ${missing.join(', ')}. You can still save and share now.`
-                          : 'Save, then share the PDF with police and family.'}
+                          : 'Save, and the app shows you what to do next.'}
                       </T>
                     </View>
                   </Row>
@@ -477,7 +479,7 @@ export default function ReportForm() {
                 }}
               />
             ) : (
-              <Button label="Save report" icon="check" variant="danger" onPress={finish} />
+              <Button label="Save and see next steps" icon="check" variant="danger" onPress={finish} />
             )}
           </View>
         </KeyboardStickyView>

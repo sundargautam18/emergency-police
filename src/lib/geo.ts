@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
-import { Linking } from 'react-native';
+import { startActivityAsync } from 'expo-intent-launcher';
+import { Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import bundled from '@/assets/data/police-stations.json';
 
@@ -46,8 +47,31 @@ export function openDirections(s: Station) {
   );
 }
 
-export function call(number: string) {
-  return Linking.openURL(`tel:${number.replace(/[^\d+]/g, '')}`);
+const CALL_PHONE = PermissionsAndroid.PERMISSIONS.CALL_PHONE;
+
+/** Asks for CALL_PHONE ahead of time (Android) so an SOS tap places the call without a prompt. */
+export async function ensureCallPermission() {
+  if (Platform.OS !== 'android') return false;
+  if (await PermissionsAndroid.check(CALL_PHONE)) return true;
+  return (await PermissionsAndroid.request(CALL_PHONE)) === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/**
+ * Starts the call. On Android with CALL_PHONE it rings straight away, without the dialer step;
+ * otherwise (iOS, permission refused, no native module) it opens the dialer with the number in.
+ */
+export async function call(number: string) {
+  const tel = `tel:${number.replace(/[^\d+]/g, '')}`;
+  if (Platform.OS === 'android') {
+    try {
+      if (await PermissionsAndroid.check(CALL_PHONE)) {
+        // Resolves only when the person comes back to the app, so don't wait for it.
+        startActivityAsync('android.intent.action.CALL', { data: tel }).catch(() => Linking.openURL(tel));
+        return;
+      }
+    } catch {}
+  }
+  return Linking.openURL(tel);
 }
 
 const OVERPASS = [

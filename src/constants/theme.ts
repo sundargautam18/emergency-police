@@ -79,5 +79,5 @@ export const Font = {
 
 export const Radius = { sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+export const BottomTabInset = Platform.select({ ios: 84, android: 0 }) ?? 0;
 export const MaxContentWidth = 640;

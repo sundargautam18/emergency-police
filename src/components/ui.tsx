@@ -60,6 +60,8 @@ export function T({
   const theme = useTheme();
   return (
     <Text
+      // Screen readers can jump between headings.
+      accessibilityRole={v === 'h1' || v === 'h2' || v === 'display' ? 'header' : undefined}
       selectable={selectable}
       numberOfLines={numberOfLines}
       style={[TEXT[v], { color: color ?? (muted ? theme.textMuted : theme.text) }, style]}>
@@ -92,20 +94,22 @@ export function Screen({
       style={{ flex: 1, backgroundColor: theme.bg }}
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingBottom: insets.bottom + (tabs ? BottomTabInset : 0) + 24 }}>
+      // Android's native tab bar already sits outside the content; only iOS draws content under it.
+      contentContainerStyle={{ paddingBottom: (tabs ? BottomTabInset : insets.bottom) + 24 }}>
       {header}
       <View
         style={{
-          paddingTop: header ? 20 : insets.top + 20,
+          // Stack screens (tabs={false}) already have a native header that covers the status bar.
+          paddingTop: header ? 20 : tabs ? insets.top + 12 : 8,
           paddingHorizontal: 20,
           gap: 20,
           width: '100%',
           maxWidth: MaxContentWidth,
           alignSelf: 'center',
         }}>
-        {!header && title ? (
+        {!header && (title || subtitle) ? (
           <View style={{ gap: 2 }}>
-            <T v="display">{title}</T>
+            {title ? <T v="display">{title}</T> : null}
             {subtitle ? <T muted>{subtitle}</T> : null}
           </View>
         ) : null}

@@ -24,6 +24,14 @@ export type Report = {
   createdAt?: string;
   /** Set when the person has been found; the report is kept for the record. */
   foundAt?: string;
+  /** When the online complaint was opened with Nepal Police (the family submits it themselves). */
+  policeSubmittedAt?: string;
+  /** Registration number (दर्ता नं.) the police gave. */
+  registrationNo?: string;
+  /** Station or office that registered it. */
+  policeStation?: string;
+  /** When each next step was marked done (see components/report-steps). */
+  steps?: Partial<Record<'police' | 'share', string>>;
 };
 
 export type Reporter = Pick<Report, 'reporterName' | 'reporterRelation' | 'reporterPhone'>;
@@ -49,7 +57,17 @@ export const EMPTY_REPORT: Report = {
   reporterPhone: '',
 };
 
-type TextKey = Exclude<keyof Report, 'photo' | 'updatedAt' | 'createdAt' | 'foundAt'>;
+type TextKey = Exclude<
+  keyof Report,
+  | 'photo'
+  | 'updatedAt'
+  | 'createdAt'
+  | 'foundAt'
+  | 'policeSubmittedAt'
+  | 'registrationNo'
+  | 'policeStation'
+  | 'steps'
+>;
 
 export const SECTIONS: { title: string; fields: [TextKey, string][] }[] = [
   {
@@ -125,7 +143,7 @@ export function buildReportHtml(r: Report) {
      registration number, and coordinate with police where the person was last seen.</div>
      ${photo}
      <table>${rows}</table>
-     <p class="sub" style="margin-top:16px">Registration no. (दर्ता नं.): ____________ &nbsp; Received by: ____________ &nbsp; Signature/stamp: ____________</p>`,
+     <p class="sub" style="margin-top:16px">Registration no. (दर्ता नं.): ${esc(r.registrationNo ?? '') || '____________'} &nbsp; Station: ${esc(r.policeStation ?? '') || '____________'} &nbsp; Received by: ____________ &nbsp; Signature/stamp: ____________</p>`,
   );
 }
 
@@ -144,4 +162,37 @@ export function buildReportText(r: Report) {
     (r.reporterPhone ? ` or the family on ${r.reporterPhone}` : '') +
     `.\nPlease share.`
   );
+}
+
+/** Essentials the police complaint form needs: the form requires the complainant's name and phone. */
+export function missingForPolice(r: Report) {
+  const need: [TextKey, string][] = [
+    ['name', 'missing person\'s name'],
+    ['lastSeenWhen', 'when last seen'],
+    ['lastSeenWhere', 'where last seen'],
+    ['reporterName', 'your name'],
+    ['reporterPhone', 'your phone number'],
+  ];
+  return need.filter(([k]) => !r[k].trim()).map(([, label]) => label);
+}
+
+/** Subject and body for the Nepal Police online complaint form (उजुरी तथा गुनासो). */
+export function buildPoliceComplaint(r: Report) {
+  const v = (s: string) => s.trim();
+  const person = [v(r.name), v(r.age) && `${v(r.age)} yrs / वर्ष`, v(r.gender)].filter(Boolean).join(', ');
+  const details = SECTIONS.slice(0, 2)
+    .flatMap((s) => s.fields)
+    .filter(([k]) => v(r[k]))
+    .map(([k, label]) => `- ${label}: ${v(r[k])}`)
+    .join('\n');
+  const reporter = [v(r.reporterName), v(r.reporterRelation), v(r.reporterPhone)].filter(Boolean).join(', ');
+  const messages =
+    `श्रीमान् प्रहरी प्रमुखज्यू,\n\n` +
+    `मेरो ${v(r.reporterRelation) || 'परिवारको सदस्य'} ${v(r.name)} ${v(r.lastSeenWhen)} देखि हराइरहेको हुनाले तत्काल खोजी गरिदिनुहुन तथा उजुरी दर्ता गरी दर्ता नम्बर उपलब्ध गराइदिनुहुन अनुरोध गर्दछु।\n` +
+    `I request that you register this missing-person complaint, give me the registration number, and start the search urgently.\n\n` +
+    `Missing person / हराएको व्यक्ति: ${person}\n` +
+    `Last seen / अन्तिम पटक देखिएको: ${[v(r.lastSeenWhen), v(r.lastSeenWhere)].filter(Boolean).join(' — ')}\n\n` +
+    `${details}\n\n` +
+    `Reported by / उजुरीकर्ता: ${reporter}`;
+  return { subject: `हराइरहेको व्यक्ति / Missing person: ${v(r.name)}`, messages };
 }

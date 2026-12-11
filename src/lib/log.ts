@@ -3,7 +3,7 @@ import { esc, formatTime, page } from '@/lib/pdf';
 export type LogEntry = {
   id: string;
   at: string;
-  how: 'In person' | 'Phone call' | 'Other';
+  how: 'In person' | 'Phone call' | 'Online form' | 'Other';
   station: string;
   officer: string;
   regNo: string;

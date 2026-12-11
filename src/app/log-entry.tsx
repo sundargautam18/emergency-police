@@ -1,14 +1,16 @@
-import { router } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Button, Chip, ChipGroup, Field, Screen, T } from '@/components/ui';
+import { Button, Card, Chip, ChipGroup, Field, Icon, Row, Screen, T } from '@/components/ui';
+import { useTheme } from '@/hooks/use-theme';
 import type { LogEntry } from '@/lib/log';
 import { KEYS, useStored } from '@/lib/storage';
 
-const HOW: { label: LogEntry['how']; icon: 'walk' | 'phone' | 'dots-horizontal' }[] = [
+const HOW: { label: LogEntry['how']; icon: 'walk' | 'phone' | 'web' | 'dots-horizontal' }[] = [
   { label: 'In person', icon: 'walk' },
   { label: 'Phone call', icon: 'phone' },
+  { label: 'Online form', icon: 'web' },
   { label: 'Other', icon: 'dots-horizontal' },
 ];
 
@@ -25,12 +27,16 @@ const RESPONSES = [
 ];
 
 export default function LogEntryScreen() {
+  const theme = useTheme();
   const [entries, setEntries] = useStored<LogEntry[]>(KEYS.log, []);
-  const [how, setHow] = useState<LogEntry['how']>('In person');
-  const [station, setStation] = useState('');
-  const [officer, setOfficer] = useState('');
-  const [regNo, setRegNo] = useState('');
-  const [response, setResponse] = useState('');
+  // ?id= opens an entry already saved (e.g. right after an online form was sent) to complete it.
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const [existing] = useState(() => entries.find((e) => e.id === id));
+  const [how, setHow] = useState<LogEntry['how']>(existing?.how ?? 'In person');
+  const [station, setStation] = useState(existing?.station ?? '');
+  const [officer, setOfficer] = useState(existing?.officer ?? '');
+  const [regNo, setRegNo] = useState(existing?.regNo ?? '');
+  const [response, setResponse] = useState(existing?.response ?? '');
 
   const recentStations = useMemo(() => [...new Set(entries.map((e) => e.station))].slice(0, 4), [entries]);
 
@@ -43,14 +49,29 @@ export default function LogEntryScreen() {
       Alert.alert('Add details', 'Enter the station and what happened.');
       return;
     }
-    const entry: LogEntry = { id: String(Date.now()), at: new Date().toISOString(), how, station: station.trim(), officer: officer.trim(), regNo: regNo.trim(), response: response.trim() };
-    setEntries((prev) => [entry, ...prev]);
+    const fields = { how, station: station.trim(), officer: officer.trim(), regNo: regNo.trim(), response: response.trim() };
+    if (existing) setEntries((prev) => prev.map((e) => (e.id === existing.id ? { ...e, ...fields } : e)));
+    else setEntries((prev) => [{ id: String(Date.now()), at: new Date().toISOString(), ...fields }, ...prev]);
     router.back();
   }
 
   return (
     <Screen tabs={false}>
-      <T muted>The time is recorded automatically: {new Date().toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</T>
+      {existing ? (
+        <>
+          <Stack.Screen options={{ title: 'Saved to your log' }} />
+          <Card tone="green">
+            <Row gap={10} style={{ alignItems: 'flex-start' }}>
+              <Icon name="check-circle" size={22} color={theme.success} />
+              <T style={{ flex: 1 }}>
+                Saved at {new Date(existing.at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}. Add the complaint or registration number the site showed you, so you can follow it up.
+              </T>
+            </Row>
+          </Card>
+        </>
+      ) : (
+        <T muted>The time is recorded automatically: {new Date().toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</T>
+      )}
 
       <View style={{ gap: 8 }}>
         <T v="label" muted>
@@ -75,7 +96,7 @@ export default function LogEntryScreen() {
       </View>
 
       <Field label="Officer's name and rank (if given)" icon="account-tie-outline" value={officer} onChangeText={setOfficer} placeholder="e.g. ASI Sharma" />
-      <Field label="Registration number (दर्ता नं.)" icon="pound" value={regNo} onChangeText={setRegNo} placeholder="Ask for it. Leave empty if not given." />
+      <Field label="Registration / complaint number (दर्ता नं.)" icon="pound" value={regNo} onChangeText={setRegNo} placeholder="Ask for it. Leave empty if not given." />
 
       <View style={{ gap: 8 }}>
         <T v="label" muted>
@@ -89,7 +110,7 @@ export default function LogEntryScreen() {
         <Field label="Details" icon="text" value={response} onChangeText={setResponse} multiline placeholder="What they said or asked you to do" />
       </View>
 
-      <Button label="Save entry" icon="check" onPress={save} />
+      <Button label={existing ? 'Done' : 'Save entry'} icon="check" onPress={save} />
     </Screen>
   );
 }

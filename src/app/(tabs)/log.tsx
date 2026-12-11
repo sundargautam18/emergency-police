@@ -79,7 +79,7 @@ export default function LogScreen() {
               <Card style={{ flex: 1, marginVertical: 6, gap: 8 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Row gap={6}>
-                    <Icon name={e.how === 'Phone call' ? 'phone' : e.how === 'In person' ? 'walk' : 'dots-horizontal'} size={16} color={theme.textMuted} />
+                    <Icon name={e.how === 'Phone call' ? 'phone' : e.how === 'In person' ? 'walk' : e.how === 'Online form' ? 'web' : 'dots-horizontal'} size={16} color={theme.textMuted} />
                     <T v="label" muted>
                       {formatTime(e.at)}
                     </T>
